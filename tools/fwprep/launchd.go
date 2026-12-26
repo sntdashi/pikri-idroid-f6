@@ -191,7 +191,6 @@ var launchdDisabledLabels = []string{
 	"com.apple.amsengagementd",
 	"com.apple.watchlistd",
 	"com.apple.sportsd",
-	"com.apple.itunescloudd",
 	"com.apple.icloudmailagent",
 	"com.apple.atc",
 	"com.apple.biomesyncd",
@@ -391,10 +390,13 @@ var accountServiceLabels = []string{
 //	/var/mobile/Library/Logs/CrashReporter. With it disabled, crash reports generated for
 //	EXC_CORPSE_NOTIFY are dropped. Its LaunchEvents is preserved because libxpc asserts on
 //	its declared XPC activities when stripped.
+//	com.apple.itunescloudd: Music asks it for the subscription's status, the library's token
+//	and the store account (com.apple.itunescloud.*). No other job has these services.
 var launchdReenabledLabels = append([]string{
 	"com.apple.osanalytics.osanalyticshelper",
 	"com.apple.fitcore",
 	"com.apple.telephonyutilities.callservicesd",
+	"com.apple.itunescloudd",
 	"com.apple.passd",
 	// GPUserExperienceProxy needs GamePolicy to complete gamecontrollerd's Home action.
 	"com.apple.gamepolicyd",
@@ -758,6 +760,7 @@ var watchDisabledLabels = []string{
 	"com.apple.passd",
 	"com.apple.fitcore",
 	"com.apple.osanalytics.osanalyticshelper",
+	"com.apple.itunescloudd",
 }
 
 // productName returns SystemVersion.plist's ProductName for root, or "" if unavailable.
@@ -842,8 +845,14 @@ func pruneLaunchdDocWith(doc map[string]any, watch, appCryptex, tv bool) {
 			// has registered: opened once, Fitness would leave a daemon that starts with iOS
 			// from then on. Without the service for it ApplePushService says so in the log and
 			// keeps no registration beyond the process.
-			if services, ok := job["MachServices"].(map[string]any); ok && label == "com.apple.fitcore" {
-				delete(services, "com.apple.aps.seymour")
+			// The same goes for itunescloudd, which Music starts.
+			if services, ok := job["MachServices"].(map[string]any); ok {
+				switch label {
+				case "com.apple.fitcore":
+					delete(services, "com.apple.aps.seymour")
+				case "com.apple.itunescloudd":
+					delete(services, "com.apple.aps.itunescloudd")
+				}
 			}
 		}
 	}
