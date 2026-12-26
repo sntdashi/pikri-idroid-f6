@@ -21,10 +21,15 @@ final class PocoF6ThermalGuard {
     private static Thread worker;
 
     static final String CMD_BRUTAL =
-            "for p in /sys/devices/system/cpu/cpufreq/policy*; do echo performance > $p/scaling_governor 2>/dev/null; done; "
+            "for p in /sys/devices/system/cpu/cpufreq/policy*; do "
+          + "  cat $p/cpuinfo_max_freq > $p/scaling_max_freq 2>/dev/null; "
+          + "  echo performance > $p/scaling_governor 2>/dev/null; "
+          + "done; "
           + "echo 1 > /dev/cpuctl/top-app/cpu.uclamp.latency_sensitive 2>/dev/null; "
           + "echo 100 > /dev/cpuctl/top-app/cpu.uclamp.min 2>/dev/null; "
           + "echo 1 > /proc/sys/walt/sched_asymcap_boost 2>/dev/null; "
+          + "echo 0 > /sys/class/kgsl/kgsl-3d0/thermal_pwrlevel 2>/dev/null; "
+          + "echo 1100000000 > /sys/class/kgsl/kgsl-3d0/devfreq/max_freq 2>/dev/null; "
           + "echo 0 > /sys/class/kgsl/kgsl-3d0/min_pwrlevel 2>/dev/null; "
           + "echo 0 > /sys/class/kgsl/kgsl-3d0/default_pwrlevel 2>/dev/null; "
           + "echo 0 > /sys/class/kgsl/kgsl-3d0/throttling 2>/dev/null; "
@@ -42,9 +47,14 @@ final class PocoF6ThermalGuard {
           + "for pid in $(pgrep -f 'libgpuhost|dev.pikri.idroid' 2>/dev/null); do renice -n -10 -p $pid 2>/dev/null; done; true";
 
     static final String CMD_BALANCED =
-            "for p in /sys/devices/system/cpu/cpufreq/policy*; do echo walt > $p/scaling_governor 2>/dev/null; done; "
+            "for p in /sys/devices/system/cpu/cpufreq/policy*; do "
+          + "  cat $p/cpuinfo_max_freq > $p/scaling_max_freq 2>/dev/null; "
+          + "  echo walt > $p/scaling_governor 2>/dev/null; "
+          + "done; "
           + "echo 1 > /dev/cpuctl/top-app/cpu.uclamp.latency_sensitive 2>/dev/null; "
           + "echo 65 > /dev/cpuctl/top-app/cpu.uclamp.min 2>/dev/null; "
+          + "echo 0 > /sys/class/kgsl/kgsl-3d0/thermal_pwrlevel 2>/dev/null; "
+          + "echo 1100000000 > /sys/class/kgsl/kgsl-3d0/devfreq/max_freq 2>/dev/null; "
           + "echo 0 > /sys/class/kgsl/kgsl-3d0/min_pwrlevel 2>/dev/null; "
           + "echo 0 > /sys/class/kgsl/kgsl-3d0/default_pwrlevel 2>/dev/null; "
           + "echo 1 > /sys/class/kgsl/kgsl-3d0/throttling 2>/dev/null; "
