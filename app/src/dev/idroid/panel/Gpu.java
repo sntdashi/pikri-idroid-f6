@@ -117,7 +117,7 @@ final class Gpu {
     }
 
     enum TurnipMode {
-        SAFE(R.string.settings_turnip_safe, "TU_DEBUG=noubwc"),
+        SAFE(R.string.settings_turnip_safe, "TU_DEBUG=noubwc,nolrz"),
         UBWC_HINT(R.string.settings_turnip_ubwc_hint, "TU_DEBUG=", "FD_DEV_FEATURES=enable_tp_ubwc_flag_hint=1"),
         UBWC(R.string.settings_turnip_ubwc, "TU_DEBUG="),
         SYSMEM(R.string.settings_turnip_sysmem, "TU_DEBUG=sysmem,noubwc");
