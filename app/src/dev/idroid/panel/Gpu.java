@@ -111,8 +111,10 @@ final class Gpu {
      * files/ikernel.args.
      */
     static boolean supportsRenderBoxGpu(Attempt a) {
+        // POCO F6 (Adreno 735) with custom Mesa 27.0.0-devel + Turnip SAFE (noubwc,nolrz):
+        // RB_DISABLE_GPU=0 eliminates CPU RenderBox tile cutouts on WhatsApp bubbles & keyboard bar.
         return a != null && !a.small && !a.adapt
-                && a.driver == Driver.SYSTEM
+                && (a.driver == Driver.SYSTEM || a.driver == Driver.TURNIP)
                 && a.probe == Probe.YES;
     }
 
