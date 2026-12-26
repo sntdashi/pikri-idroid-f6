@@ -34,8 +34,9 @@ enum : uint64_t {
   kSetSelfTimeshareFlag = 0x08, kSetSelfQosOverrideFlag = 0x40,
 };
 // Deltas relative to base nice (0 on Android); host display/touch/audio stay at -8.
-inline constexpr int kNiceRealtime = -6, kNiceHighPriority = -5, kNiceUserInteractive = -4;
-inline constexpr int kNiceUserInitiated = -2, kNiceDefault = 0, kNiceUtility = 2, kNiceBackground = 6;
+// POCO F6 (pikri-f6): sharper interactive/realtime guest priorities under the -7 floor.
+inline constexpr int kNiceRealtime = -7, kNiceHighPriority = -6, kNiceUserInteractive = -5;
+inline constexpr int kNiceUserInitiated = -3, kNiceDefault = 0, kNiceUtility = 2, kNiceBackground = 6;
 inline constexpr int kGuestNiceFloor = -7;
 inline constexpr int kMinRelpri = -15, kDarwinEinval = 22;
 // XNU osfmk/kern/sched.h user-thread priority bands (BASEPRI_DEFAULT = 31, MAXPRI_USER = 63).

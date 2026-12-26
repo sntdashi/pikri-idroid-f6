@@ -2151,7 +2151,7 @@ bool is_webkit_helper(std::string_view gp) {
 
 bool is_protected_suspended_app_base(std::string_view base) {
   static constexpr std::string_view kProtectedApps[] = {
-      "PosterBoard", "InputUI", "Spotlight", "SpringBoard", "Carousel",
+      "PosterBoard", "InputUI", "Spotlight", "SpringBoard", "Carousel", "WhatsApp",
   };
   for (std::string_view k : kProtectedApps)
     if (base == k) return true;
