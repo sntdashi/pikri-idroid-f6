@@ -106,6 +106,15 @@ if [ -f "$OFFICIAL_APK" ]; then
   cp -f "$O/lib/arm64-v8a/libfwprep.so" "$O/merged/lib/arm64-v8a/"
   cp -f "$O/lib/arm64-v8a/libidroidpanel.so" "$O/merged/lib/arm64-v8a/"
   cp -f "$O/lib/arm64-v8a/libidroidrelay.so" "$O/merged/lib/arm64-v8a/"
+  if [ -f "$REPO/build/turnip-latest/libvulkan_freedreno.so" ]; then
+    cp -f "$REPO/build/turnip-latest/libvulkan_freedreno.so" "$O/merged/lib/arm64-v8a/"
+    echo "    Bundled custom latest Mesa Turnip (libvulkan_freedreno.so)!"
+  fi
+  if [ -f "$REPO/build/guest-airplay/H264H7.videoencoder" ]; then
+    mkdir -p "$O/merged/assets/airplay"
+    cp -f "$REPO/build/guest-airplay/H264H7.videoencoder" "$O/merged/assets/airplay/"
+    echo "    Bundled custom H264H7.videoencoder (replayd + WhatsApp hardware H.264)!"
+  fi
   (cd "$O/merged" && zip -q -r ../base.apk assets lib)
   echo "    Merged official GPU & guest assets OK."
 else

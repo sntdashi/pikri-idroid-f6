@@ -358,7 +358,13 @@ Sys open_bridge(int flags, const char* name, uint8_t stream, unsigned decoder = 
 }
 
 Sys open_camera(int flags, uint8_t stream) {
-  if (strcmp(g_exe_path, "/usr/libexec/cameracaptured") || (flags & O_ACCMODE) != O_RDWR)
+  bool allowed = !strcmp(g_exe_path, "/usr/libexec/cameracaptured");
+  if (!allowed && stream == 8) {
+    // Allow hardware MediaCodec H.264 encoder for iOS Screen Recording (replayd) and WhatsApp.
+    std::string_view exe(g_exe_path);
+    allowed = exe == "/usr/libexec/replayd" || exe.ends_with("/WhatsApp");
+  }
+  if (!allowed || (flags & O_ACCMODE) != O_RDWR)
     return Sys::fail(d::EACCES_);
   return open_bridge(flags, "camera.sock", stream);
 }

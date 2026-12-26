@@ -25,5 +25,12 @@ __attribute__((visibility("default"))) void H264H7EncoderRegister(void) {
     return;
   }
   // ikernel exposes /dev/idroid-carplay-encoder to an iPhone's airplayd alone.
-  if (!strcmp(prog, "airplayd")) idroidRegisterCarPlayDisplay();
+  if (!strcmp(prog, "airplayd")) {
+    idroidRegisterCarPlayDisplay();
+    return;
+  }
+  // Hardware MediaCodec H.264 encoder for iOS internal Screen Recording (replayd) and WhatsApp.
+  if (!strcmp(prog, "replayd") || !strcmp(prog, "WhatsApp")) {
+    registerVideoEncoder(kCMVideoCodecType_H264, @"com.apple.videotoolbox.videoencoder.h264");
+  }
 }

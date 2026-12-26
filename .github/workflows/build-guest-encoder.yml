@@ -1,0 +1,25 @@
+name: Build Custom H264H7.videoencoder (macOS)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [pikri-f6]
+    paths:
+      - 'guest/airplay/**'
+      - 'guest/camera/encoder.*'
+      - 'scripts/build-airplay.sh'
+
+jobs:
+  build-encoder:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build H264H7.videoencoder (AirPlay + CarPlay + replayd/WhatsApp H.264)
+        run: sh scripts/build-airplay.sh
+
+      - name: Upload H264H7.videoencoder artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: H264H7-videoencoder-pikri-f6
+          path: build/guest-airplay/H264H7.videoencoder
