@@ -649,6 +649,30 @@ public final class SettingsActivity extends Activity {
         ui.leadingRow(g, R.drawable.ic_ui_home_language, neutral,
                 getString(R.string.settings_language), AppLanguage.summary(this), null,
                 v -> go(Page.LANGUAGE));
+
+        // ---- POCO F6 Edition Control Card (pikri-f6) ----
+        LinearLayout f6 = group("POCO F6 Edition");
+        android.content.SharedPreferences f6Prefs = getSharedPreferences("panel", MODE_PRIVATE);
+        final String[] profLabels = {
+            "Balanced (WALT + 65% uclamp + 1100MHz GPU)",
+            "Brutal (Performance + 1100MHz GPU Lock)",
+            "Cool / Hemat (Stock WALT + Dynamic GPU)"
+        };
+        int curProf = f6Prefs.getInt("pikri_f6_profile", 0);
+        if (curProf < 0 || curProf >= profLabels.length) curProf = 0;
+        ui.row(f6, "Performance Profile", profLabels[curProf], v -> {
+            int idx = f6Prefs.getInt("pikri_f6_profile", 0);
+            if (idx < 0 || idx >= profLabels.length) idx = 0;
+            ui.choose("POCO F6 Performance Profile", profLabels, idx, which -> {
+                f6Prefs.edit().putInt("pikri_f6_profile", which).apply();
+                applyPocoF6Profile(which);
+                render();
+            });
+        });
+        TextView statsDetail = ui.row(f6, "Live Hardware (Tap to Refresh)", "Reading POCO F6 sensors...", v -> render());
+        loadPocoF6Stats(statsDetail);
+        ui.row(f6, "Respring SpringBoard", "Restart iOS Home Screen without full reboot", v -> respringSpringBoard());
+
         g = group(null);
         ui.leadingRow(g, R.drawable.ic_ui_home_diagnostics, neutral,
                 getString(R.string.settings_cat_support), null, null, v -> go(Page.SUPPORT));
@@ -669,6 +693,104 @@ public final class SettingsActivity extends Activity {
         homeEmpty.setPadding(dp(20), dp(28), dp(20), 0);
         homeEmpty.setVisibility(View.GONE);
         filterHome(homeQuery);
+    }
+
+    private void runRootAsync(String script, String doneToast) {
+        new Thread(() -> {
+            boolean ok = false;
+            try {
+                Process p = new ProcessBuilder("su", "-c", script).redirectErrorStream(true).start();
+                ok = p.waitFor() == 0;
+            } catch (Exception ignored) { }
+            final boolean success = ok;
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed()) {
+                    android.widget.Toast.makeText(this,
+                            success ? doneToast : "Root (su) denied or unavailable",
+                            android.widget.Toast.LENGTH_SHORT).show();
+                }
+            });
+        }, "pikri-f6-root").start();
+    }
+
+    private void applyPocoF6Profile(int profile) {
+        String cmd;
+        if (profile == 1) {
+            // Brutal: performance governor + 85% uclamp + Adreno 735 1100 MHz lock
+            cmd = "for p in /sys/devices/system/cpu/cpufreq/policy*; do echo performance > $p/scaling_governor 2>/dev/null; done; "
+                + "echo 1 > /dev/cpuctl/top-app/cpu.uclamp.latency_sensitive 2>/dev/null; "
+                + "echo 85 > /dev/cpuctl/top-app/cpu.uclamp.min 2>/dev/null; "
+                + "echo 0 > /sys/class/kgsl/kgsl-3d0/min_pwrlevel 2>/dev/null; "
+                + "echo 0 > /sys/class/kgsl/kgsl-3d0/default_pwrlevel 2>/dev/null; "
+                + "echo 1 > /sys/class/kgsl/kgsl-3d0/force_clk_on 2>/dev/null; "
+                + "echo 1 > /sys/class/kgsl/kgsl-3d0/force_bus_on 2>/dev/null; "
+                + "echo 1 > /sys/class/kgsl/kgsl-3d0/force_rail_on 2>/dev/null; "
+                + "echo 10000 > /sys/class/kgsl/kgsl-3d0/idle_timer 2>/dev/null; true";
+            runRootAsync(cmd, "POCO F6: Brutal Mode aktif (1100 MHz GPU + Performance)");
+        } else if (profile == 2) {
+            // Cool / Hemat: stock WALT + dynamic GPU
+            cmd = "for p in /sys/devices/system/cpu/cpufreq/policy*; do echo walt > $p/scaling_governor 2>/dev/null; done; "
+                + "echo 0 > /dev/cpuctl/top-app/cpu.uclamp.latency_sensitive 2>/dev/null; "
+                + "echo 0 > /dev/cpuctl/top-app/cpu.uclamp.min 2>/dev/null; "
+                + "echo 10 > /sys/class/kgsl/kgsl-3d0/min_pwrlevel 2>/dev/null; "
+                + "echo 6 > /sys/class/kgsl/kgsl-3d0/default_pwrlevel 2>/dev/null; "
+                + "echo 0 > /sys/class/kgsl/kgsl-3d0/force_clk_on 2>/dev/null; "
+                + "echo 0 > /sys/class/kgsl/kgsl-3d0/force_bus_on 2>/dev/null; "
+                + "echo 0 > /sys/class/kgsl/kgsl-3d0/force_rail_on 2>/dev/null; "
+                + "echo 80 > /sys/class/kgsl/kgsl-3d0/idle_timer 2>/dev/null; true";
+            runRootAsync(cmd, "POCO F6: Cool / Hemat aktif");
+        } else {
+            // Balanced: WALT + 65% uclamp + active 1100 MHz GPU
+            cmd = "for p in /sys/devices/system/cpu/cpufreq/policy*; do echo walt > $p/scaling_governor 2>/dev/null; done; "
+                + "echo 1 > /dev/cpuctl/top-app/cpu.uclamp.latency_sensitive 2>/dev/null; "
+                + "echo 65 > /dev/cpuctl/top-app/cpu.uclamp.min 2>/dev/null; "
+                + "echo 0 > /sys/class/kgsl/kgsl-3d0/min_pwrlevel 2>/dev/null; "
+                + "echo 0 > /sys/class/kgsl/kgsl-3d0/default_pwrlevel 2>/dev/null; "
+                + "echo 0 > /sys/class/kgsl/kgsl-3d0/force_clk_on 2>/dev/null; "
+                + "echo 1 > /sys/class/kgsl/kgsl-3d0/force_bus_on 2>/dev/null; "
+                + "echo 1 > /sys/class/kgsl/kgsl-3d0/force_rail_on 2>/dev/null; "
+                + "echo 10000 > /sys/class/kgsl/kgsl-3d0/idle_timer 2>/dev/null; true";
+            runRootAsync(cmd, "POCO F6: Balanced Mode aktif (WALT + 65% uclamp)");
+        }
+    }
+
+    private void loadPocoF6Stats(TextView target) {
+        if (target == null) return;
+        new Thread(() -> {
+            String summary = "Tap to grant root for live telemetry";
+            try {
+                Process p = new ProcessBuilder("su", "-c",
+                        "T=$(cat /sys/class/power_supply/battery/temp 2>/dev/null || echo 0); "
+                      + "G=$(cat /sys/class/kgsl/kgsl-3d0/gpuclk 2>/dev/null || echo 0); "
+                      + "C=$(cat /sys/devices/system/cpu/cpufreq/policy7/scaling_cur_freq 2>/dev/null || echo 0); "
+                      + "GOV=$(cat /sys/devices/system/cpu/cpufreq/policy7/scaling_governor 2>/dev/null || echo ?); "
+                      + "echo \"$T $G $C $GOV\"").start();
+                try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream()))) {
+                    String line = r.readLine();
+                    if (line != null) {
+                        String[] parts = line.trim().split("\\s+");
+                        if (parts.length >= 4) {
+                            double tempC = Integer.parseInt(parts[0]) / 10.0;
+                            long gpuMhz = Long.parseLong(parts[1]) / 1000000L;
+                            long cpuMhz = Long.parseLong(parts[2]) / 1000L;
+                            summary = String.format(java.util.Locale.US,
+                                    "Batt %.1f°C • Adreno %d MHz • X4 %d MHz (%s)", tempC, gpuMhz, cpuMhz, parts[3]);
+                        }
+                    }
+                }
+                p.waitFor();
+            } catch (Exception ignored) { }
+            final String text = summary;
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed()) target.setText(text);
+            });
+        }, "pikri-f6-stats").start();
+    }
+
+    private void respringSpringBoard() {
+        runRootAsync(
+            "for p in /proc/[0-9]*/comm; do [ \"$(cat $p 2>/dev/null)\" = \"SpringBoard\" ] && kill -TERM $(basename $(dirname $p)) && break; done; true",
+            "SpringBoard di-respring!");
     }
 
     private void addHomeSearch() {
