@@ -920,6 +920,11 @@ bool same_cache_blob_alias(const char* name, const char* body, const char* backi
 int link_fallback(const char* src, const char* dst, int error) {
   if (error != EACCES && error != EPERM) return error;
   if (!in_guest_root(src) || !in_guest_root(dst)) return error;
+  static constexpr char kC[] = "/private/var/mobile/Containers/";
+  if (!strncmp(src + g_root_len, kC, sizeof kC - 1) && !strncmp(dst + g_root_len, kC, sizeof kC - 1) &&
+      !webkit_cache_dir(src + g_root_len)) {
+    return copy_file_link(src, dst, /*allow_symlink=*/false, /*single_link_only=*/false, error);
+  }
   if (network_cache_link(src, dst)) {
     struct stat st;
     if (!lstat(dst, &st)) return EEXIST;

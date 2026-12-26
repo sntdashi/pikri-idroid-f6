@@ -173,7 +173,6 @@ var launchdDisabledLabels = []string{
 	// Cellular / Telephony / FaceTime / iMessage / Voicemail.
 	"com.apple.CommCenter",
 	"com.apple.CommCenterMobileHelper",
-	"com.apple.telephonyutilities.callservicesd",
 	"com.apple.callverificationd",
 	"com.apple.voicemail.vmd",
 	"com.apple.safetyalertsd",
@@ -395,6 +394,7 @@ var accountServiceLabels = []string{
 var launchdReenabledLabels = append([]string{
 	"com.apple.osanalytics.osanalyticshelper",
 	"com.apple.fitcore",
+	"com.apple.telephonyutilities.callservicesd",
 	"com.apple.passd",
 	// GPUserExperienceProxy needs GamePolicy to complete gamecontrollerd's Home action.
 	"com.apple.gamepolicyd",

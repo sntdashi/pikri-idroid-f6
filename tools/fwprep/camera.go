@@ -239,7 +239,7 @@ func configureCameraProfile(source []byte, lenses map[string]cameraLens, withMic
 					presetMaxFPS = maxFPS
 				}
 			}
-			presets[p] = map[string]any{"DeviceFormat": f, "MinFrameRate": 15, "MaxFrameRate": presetMaxFPS}
+			presets[p] = map[string]any{"DeviceFormat": f, "MinFrameRate": 1, "MaxFrameRate": presetMaxFPS}
 		}
 		// ARKit world tracking selects a 4:3 MultiCam-capable back-camera format
 		// (1920x1440 or 1440x1080 at 30 fps) from AVCaptureDeviceFormats.

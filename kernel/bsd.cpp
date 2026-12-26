@@ -416,6 +416,24 @@ Sys open_haptic(int flags) {
   return host(fd);
 }
 
+static std::atomic<int> g_mic_pcm_fd{-1};
+static std::atomic<int> g_mic_gain{4};
+
+static int load_mic_gain() {
+  int gain = 4;
+  char cfg[path::kMax];
+  if (snprintf(cfg, sizeof cfg, "%s/../mic-gain", path::root()) > 0) {
+    if (FILE* f = fopen(cfg, "r")) {
+      int v = 0;
+      if (fscanf(f, "%d", &v) == 1) gain = v;
+      fclose(f);
+    }
+  } else if (const char* env = getenv("IDROID_MIC_GAIN")) {
+    gain = atoi(env);
+  }
+  return gain < 1 ? 1 : (gain > 8 ? 8 : gain);
+}
+
 // Guest processes share the host UID. Keep both FIFOs outside the guest root and
 // restrict the device nodes to the iPhone audio service.
 Sys open_microphone(int dflags, bool demand) {
@@ -435,6 +453,10 @@ Sys open_microphone(int dflags, bool demand) {
       (st.st_mode & 07777) != 0600 || st.st_nlink != 1) {
     close(fd);
     return Sys::fail(d::EACCES_);
+  }
+  if (!demand) {
+    g_mic_gain.store(load_mic_gain(), std::memory_order_relaxed);
+    g_mic_pcm_fd.store(fd, std::memory_order_relaxed);
   }
   return host(fd);
 }
@@ -3941,6 +3963,17 @@ Sys bsd(Ctx& c, int n, const uint64_t* a) {
       };
       ssize_t r = do_read();
       if (r < 0 && errno == EFAULT && memobj::prepare_write(a[1], a[2])) r = do_read();
+      if (r > 0 && fd == g_mic_pcm_fd.load(std::memory_order_relaxed)) {
+        const int gain = g_mic_gain.load(std::memory_order_relaxed);
+        if (gain > 1) {
+          auto* p = static_cast<int16_t*>(gp<void>(a[1]));
+          const size_t n = static_cast<size_t>(r) / 2;
+          for (size_t i = 0; i < n; ++i) {
+            int32_t v = static_cast<int32_t>(p[i]) * gain;
+            p[i] = static_cast<int16_t>(v > 32767 ? 32767 : (v < -32768 ? -32768 : v));
+          }
+        }
+      }
       return transfer(a[0], false, host(r));
     }
     case B_write: case B_write_nocancel: case B_guarded_write_np: {
@@ -4141,6 +4174,8 @@ Sys bsd(Ctx& c, int n, const uint64_t* a) {
         net_fd_closed(fd);
         fsevents::forget(fd);  // the number can be another file's again
         dev_synth_drop(fd);
+        int expected = fd;
+        g_mic_pcm_fd.compare_exchange_strong(expected, -1, std::memory_order_relaxed);
       }
       int lo = fd >= 0 ? net_lo_closing(fd) : -1;
       Sys r = host(close_guest_slot(fd));
