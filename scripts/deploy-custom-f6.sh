@@ -36,11 +36,7 @@ IKERNEL_MD5=$(md5sum build/android-opt/ikernel.stripped | awk '{print $1}')
 echo "    ikernel.stripped: $(du -h build/android-opt/ikernel.stripped | cut -f1) (md5: $IKERNEL_MD5)"
 
 echo "==> [2/5] Building custom libfwprep.so (callservicesd + MinFrameRate=1)..."
-mkdir -p build/android
-(
-  cd "$REPO/tools/fwprep"
-  CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o "$REPO/build/android/fwprep" .
-)
+ANDROID_NDK="$NDK" sh "$REPO/scripts/build-fwprep.sh" android
 FWPREP_MD5=$(md5sum build/android/fwprep | awk '{print $1}')
 echo "    fwprep:           $(du -h build/android/fwprep | cut -f1) (md5: $FWPREP_MD5)"
 
