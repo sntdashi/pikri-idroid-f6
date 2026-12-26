@@ -3366,6 +3366,7 @@ Sys socket_message(int fd, uint64_t addr, int flags, bool receive) {
     msg.msg_name = peer.ptr();
     msg.msg_namelen = peer.len;
   }
+  for (const iovec& v : iovs) memobj::prepare_write(reinterpret_cast<uint64_t>(v.iov_base), v.iov_len);
   ssize_t r;
   {
     threads::BlockingGuard bg(!(flags & MSG_DONTWAIT) && threads::fd_may_block(fd));
@@ -6250,6 +6251,7 @@ bool net_call(int n, const uint64_t* a, Sys* out) {
                        : recvfrom(fd, reinterpret_cast<void*>(a[1]), a[2], rflags, sa, salen);
           };
           {
+            memobj::prepare_write(a[1], a[2]);
             threads::BlockingGuard bg(!(rflags & MSG_DONTWAIT) && threads::fd_may_block(fd));
             r = receive();
             if (r < 0 && errno == EFAULT && memobj::prepare_write(a[1], a[2])) r = receive();
