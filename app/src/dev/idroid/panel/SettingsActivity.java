@@ -2430,6 +2430,21 @@ public final class SettingsActivity extends Activity {
                         MicLink.toggle(this, checked);
                         button.post(this::render);
                     });
+            final String[] micLabels = {"1x (Default AEC)", "2x (+6 dB)", "3x (+9.5 dB)", "4x (+12 dB)"};
+            int curGain = prefs.getInt("pikri_mic_gain", 1);
+            if (curGain < 1 || curGain > 4) curGain = 1;
+            ui.row(g, "Mic Boost (POCO F6)", micLabels[curGain - 1], v -> {
+                int idx = prefs.getInt("pikri_mic_gain", 1) - 1;
+                if (idx < 0 || idx >= micLabels.length) idx = 0;
+                ui.choose("Mic Boost (POCO F6)", micLabels, idx, which -> {
+                    int gain = which + 1;
+                    prefs.edit().putInt("pikri_mic_gain", gain).apply();
+                    try (java.io.FileOutputStream out = new java.io.FileOutputStream(new java.io.File(getFilesDir(), "mic-gain"))) {
+                        out.write((gain + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    } catch (java.io.IOException ignored) { }
+                    render();
+                });
+            });
             boolean on = prefs.getBoolean(MainActivity.AUDIO_EFFECTS, false);
             ui.switchRow(g, getString(R.string.settings_audio_effects),
                     getString(on ? R.string.settings_audio_effects_on
