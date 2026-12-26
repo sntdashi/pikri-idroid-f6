@@ -716,28 +716,43 @@ public final class SettingsActivity extends Activity {
     private void applyPocoF6Profile(int profile) {
         String cmd;
         if (profile == 1) {
-            // Brutal: performance governor + 85% uclamp + Adreno 735 1100 MHz lock
+            // Brutal Extreme: CPU 3.01GHz + 100% uclamp + Adreno 1100MHz + DDR/LLCC/GPUBW max + UFS 4.0 + renice
             cmd = "for p in /sys/devices/system/cpu/cpufreq/policy*; do echo performance > $p/scaling_governor 2>/dev/null; done; "
                 + "echo 1 > /dev/cpuctl/top-app/cpu.uclamp.latency_sensitive 2>/dev/null; "
-                + "echo 85 > /dev/cpuctl/top-app/cpu.uclamp.min 2>/dev/null; "
+                + "echo 100 > /dev/cpuctl/top-app/cpu.uclamp.min 2>/dev/null; "
+                + "echo 1 > /proc/sys/walt/sched_asymcap_boost 2>/dev/null; "
                 + "echo 0 > /sys/class/kgsl/kgsl-3d0/min_pwrlevel 2>/dev/null; "
                 + "echo 0 > /sys/class/kgsl/kgsl-3d0/default_pwrlevel 2>/dev/null; "
+                + "echo 0 > /sys/class/kgsl/kgsl-3d0/throttling 2>/dev/null; "
+                + "echo 0 > /sys/class/kgsl/kgsl-3d0/bus_split 2>/dev/null; "
                 + "echo 1 > /sys/class/kgsl/kgsl-3d0/force_clk_on 2>/dev/null; "
                 + "echo 1 > /sys/class/kgsl/kgsl-3d0/force_bus_on 2>/dev/null; "
                 + "echo 1 > /sys/class/kgsl/kgsl-3d0/force_rail_on 2>/dev/null; "
-                + "echo 10000 > /sys/class/kgsl/kgsl-3d0/idle_timer 2>/dev/null; true";
-            runRootAsync(cmd, "POCO F6: Brutal Mode aktif (1100 MHz GPU + Performance)");
+                + "echo 10000 > /sys/class/kgsl/kgsl-3d0/idle_timer 2>/dev/null; "
+                + "for d in /sys/class/devfreq/*gpubw* /sys/class/devfreq/*llcc* /sys/class/devfreq/*ddr*; do "
+                + "  [ -f $d/max_freq ] && cat $d/max_freq > $d/min_freq 2>/dev/null; "
+                + "done; "
+                + "echo 512 > /sys/block/sda/queue/read_ahead_kb 2>/dev/null; "
+                + "echo 0 > /sys/block/sda/queue/iostats 2>/dev/null; "
+                + "echo 2 > /sys/block/sda/queue/rq_affinity 2>/dev/null; "
+                + "for pid in $(pgrep -f 'libgpuhost|dev.pikri.idroid' 2>/dev/null); do renice -n -10 -p $pid 2>/dev/null; done; true";
+            runRootAsync(cmd, "POCO F6: BRUTAL EXTREME aktif (CPU 3.01GHz + GPU 1100MHz + DDR/LLCC Max!)");
         } else if (profile == 2) {
-            // Cool / Hemat: stock WALT + dynamic GPU
+            // Cool / Hemat: stock WALT + dynamic GPU + reset DDR/LLCC min_freq
             cmd = "for p in /sys/devices/system/cpu/cpufreq/policy*; do echo walt > $p/scaling_governor 2>/dev/null; done; "
                 + "echo 0 > /dev/cpuctl/top-app/cpu.uclamp.latency_sensitive 2>/dev/null; "
                 + "echo 0 > /dev/cpuctl/top-app/cpu.uclamp.min 2>/dev/null; "
                 + "echo 10 > /sys/class/kgsl/kgsl-3d0/min_pwrlevel 2>/dev/null; "
                 + "echo 6 > /sys/class/kgsl/kgsl-3d0/default_pwrlevel 2>/dev/null; "
+                + "echo 1 > /sys/class/kgsl/kgsl-3d0/throttling 2>/dev/null; "
+                + "echo 1 > /sys/class/kgsl/kgsl-3d0/bus_split 2>/dev/null; "
                 + "echo 0 > /sys/class/kgsl/kgsl-3d0/force_clk_on 2>/dev/null; "
                 + "echo 0 > /sys/class/kgsl/kgsl-3d0/force_bus_on 2>/dev/null; "
                 + "echo 0 > /sys/class/kgsl/kgsl-3d0/force_rail_on 2>/dev/null; "
-                + "echo 80 > /sys/class/kgsl/kgsl-3d0/idle_timer 2>/dev/null; true";
+                + "echo 80 > /sys/class/kgsl/kgsl-3d0/idle_timer 2>/dev/null; "
+                + "for d in /sys/class/devfreq/*gpubw* /sys/class/devfreq/*llcc* /sys/class/devfreq/*ddr*; do "
+                + "  [ -f $d/min_freq ] && echo 0 > $d/min_freq 2>/dev/null; "
+                + "done; true";
             runRootAsync(cmd, "POCO F6: Cool / Hemat aktif");
         } else {
             // Balanced: WALT + 65% uclamp + active 1100 MHz GPU

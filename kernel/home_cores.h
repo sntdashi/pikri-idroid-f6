@@ -20,7 +20,7 @@
 namespace idroid::home_cores {
 
 inline std::atomic<uint32_t>* until;  // in the shared arena, null unless requested
-constexpr uint32_t kLimitMs = 80;
+constexpr uint32_t kLimitMs = 180;
 
 inline uint32_t now_ms() {
   using namespace std::chrono;

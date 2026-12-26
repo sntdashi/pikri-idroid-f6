@@ -38,7 +38,7 @@ cmake -S . -B build/android-opt -G Ninja \
   -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
   -DANDROID_ABI=arm64-v8a \
   -DANDROID_PLATFORM=android-33 \
-  -DCMAKE_CXX_FLAGS_RELEASE="-O3 -DNDEBUG -march=armv8.4-a+crc+crypto+lse -flto=thin" \
+  -DCMAKE_CXX_FLAGS_RELEASE="-O3 -DNDEBUG -march=armv8.4-a+crc+crypto+lse -mtune=cortex-x4 -fomit-frame-pointer -fno-semantic-interposition -flto=thin" \
   -DCMAKE_EXE_LINKER_FLAGS_RELEASE="-flto=thin -Wl,--lto-O3" >/dev/null
 cmake --build build/android-opt -j"$(nproc)"
 "$STRIP" --strip-debug -o "$O/lib/arm64-v8a/libikernel.so" build/android-opt/ikernel
