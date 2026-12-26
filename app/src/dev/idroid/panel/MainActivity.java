@@ -1729,7 +1729,7 @@ public class MainActivity extends Activity {
             // Not before the answer to whose volume is newer: until then the phone's step is
             // not the one iOS is to get.
             if (linkDecided && volumeAtHide < 0 && !landing
-                    && (sentVolume < 0 || Math.abs(v - sentVolume) > 0.5f / maxVolume)) {
+                    && (sentVolume < 0 || Math.abs(v - sentVolume) > 0.55f / maxVolume)) {
                 sentVolume = v;
                 saveSentVolume(v);
                 // What the Mac's volume now is: a route change reapplying the level from before
@@ -1844,8 +1844,10 @@ public class MainActivity extends Activity {
         }
         guestVolume = v;
         guestAt = android.os.SystemClock.uptimeMillis();
-        sentVolume = v;  // what the phone has now came from iOS
-        saveSentVolume(v);
+        int appliedStep = Math.max(0, Math.min(maxVolume, Math.round(v * maxVolume)));
+        float quantized = maxVolume > 0 ? appliedStep / (float) maxVolume : v;
+        sentVolume = quantized;  // match Android's quantized step so 15-step vs 16-step never ping-pongs
+        saveSentVolume(quantized);
         applyGuestVolume();
     }
 
