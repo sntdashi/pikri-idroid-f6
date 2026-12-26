@@ -8,38 +8,41 @@ import java.io.InputStreamReader;
 /**
  * Lightweight Auto-Thermal Guard for POCO F6 (pikri-f6).
  * Active only while Brutal Mode is selected: monitors battery temperature every 6s;
- * steps down to Balanced at >= 46.5 C and restores Brutal once cooled to <= 42.5 C.
+ * steps down to Cool at >= 44.5 C and restores Smart Brutal once cooled to <= 41.0 C.
  */
 final class PocoF6ThermalGuard {
     private static final String TAG = "PocoF6Guard";
-    private static final int COOL_TRIGGER_DECI_C = 465;   // 46.5 C
-    private static final int RESUME_TRIGGER_DECI_C = 425; // 42.5 C
+    private static final int COOL_TRIGGER_DECI_C = 445;   // 44.5 C
+    private static final int RESUME_TRIGGER_DECI_C = 410; // 41.0 C
 
     private static final Object LOCK = new Object();
     private static volatile boolean running = false;
     private static volatile boolean cooling = false;
     private static Thread worker;
 
+    // Smart Brutal: full 3.01 GHz CPU + 1.1 GHz GPU on demand via WALT, zero idle heat burn
     static final String CMD_BRUTAL =
             "for p in /sys/devices/system/cpu/cpufreq/policy*; do "
+          + "  echo walt > $p/scaling_governor 2>/dev/null; "
+          + "  cat $p/cpuinfo_min_freq > $p/scaling_min_freq 2>/dev/null; "
           + "  cat $p/cpuinfo_max_freq > $p/scaling_max_freq 2>/dev/null; "
-          + "  echo performance > $p/scaling_governor 2>/dev/null; "
           + "done; "
           + "echo 1 > /dev/cpuctl/top-app/cpu.uclamp.latency_sensitive 2>/dev/null; "
-          + "echo 100 > /dev/cpuctl/top-app/cpu.uclamp.min 2>/dev/null; "
+          + "echo 50 > /dev/cpuctl/top-app/cpu.uclamp.min 2>/dev/null; "
           + "echo 1 > /proc/sys/walt/sched_asymcap_boost 2>/dev/null; "
           + "echo 0 > /sys/class/kgsl/kgsl-3d0/thermal_pwrlevel 2>/dev/null; "
           + "echo 1100000000 > /sys/class/kgsl/kgsl-3d0/devfreq/max_freq 2>/dev/null; "
-          + "echo 0 > /sys/class/kgsl/kgsl-3d0/min_pwrlevel 2>/dev/null; "
-          + "echo 0 > /sys/class/kgsl/kgsl-3d0/default_pwrlevel 2>/dev/null; "
+          + "echo 0 > /sys/class/kgsl/kgsl-3d0/max_pwrlevel 2>/dev/null; "
+          + "echo 10 > /sys/class/kgsl/kgsl-3d0/min_pwrlevel 2>/dev/null; "
+          + "echo 5 > /sys/class/kgsl/kgsl-3d0/default_pwrlevel 2>/dev/null; "
           + "echo 0 > /sys/class/kgsl/kgsl-3d0/throttling 2>/dev/null; "
-          + "echo 0 > /sys/class/kgsl/kgsl-3d0/bus_split 2>/dev/null; "
-          + "echo 1 > /sys/class/kgsl/kgsl-3d0/force_clk_on 2>/dev/null; "
-          + "echo 1 > /sys/class/kgsl/kgsl-3d0/force_bus_on 2>/dev/null; "
-          + "echo 1 > /sys/class/kgsl/kgsl-3d0/force_rail_on 2>/dev/null; "
-          + "echo 500 > /sys/class/kgsl/kgsl-3d0/idle_timer 2>/dev/null; "
+          + "echo 0 > /sys/class/kgsl/kgsl-3d0/force_clk_on 2>/dev/null; "
+          + "echo 0 > /sys/class/kgsl/kgsl-3d0/force_bus_on 2>/dev/null; "
+          + "echo 0 > /sys/class/kgsl/kgsl-3d0/force_rail_on 2>/dev/null; "
+          + "echo 0 > /sys/class/kgsl/kgsl-3d0/force_no_nap 2>/dev/null; "
+          + "echo 100 > /sys/class/kgsl/kgsl-3d0/idle_timer 2>/dev/null; "
           + "for d in /sys/class/devfreq/*gpubw* /sys/class/devfreq/*llcc* /sys/class/devfreq/*ddr*; do "
-          + "  [ -f $d/max_freq ] && cat $d/max_freq > $d/min_freq 2>/dev/null; "
+          + "  [ -f $d/min_freq ] && echo 0 > $d/min_freq 2>/dev/null; "
           + "done; "
           + "echo 512 > /sys/block/sda/queue/read_ahead_kb 2>/dev/null; "
           + "echo 0 > /sys/block/sda/queue/iostats 2>/dev/null; "
@@ -48,26 +51,32 @@ final class PocoF6ThermalGuard {
 
     static final String CMD_BALANCED =
             "for p in /sys/devices/system/cpu/cpufreq/policy*; do "
-          + "  cat $p/cpuinfo_max_freq > $p/scaling_max_freq 2>/dev/null; "
           + "  echo walt > $p/scaling_governor 2>/dev/null; "
+          + "  cat $p/cpuinfo_min_freq > $p/scaling_min_freq 2>/dev/null; "
+          + "  cat $p/cpuinfo_max_freq > $p/scaling_max_freq 2>/dev/null; "
           + "done; "
           + "echo 1 > /dev/cpuctl/top-app/cpu.uclamp.latency_sensitive 2>/dev/null; "
-          + "echo 65 > /dev/cpuctl/top-app/cpu.uclamp.min 2>/dev/null; "
+          + "echo 35 > /dev/cpuctl/top-app/cpu.uclamp.min 2>/dev/null; "
           + "echo 0 > /sys/class/kgsl/kgsl-3d0/thermal_pwrlevel 2>/dev/null; "
           + "echo 1100000000 > /sys/class/kgsl/kgsl-3d0/devfreq/max_freq 2>/dev/null; "
-          + "echo 0 > /sys/class/kgsl/kgsl-3d0/min_pwrlevel 2>/dev/null; "
-          + "echo 0 > /sys/class/kgsl/kgsl-3d0/default_pwrlevel 2>/dev/null; "
+          + "echo 0 > /sys/class/kgsl/kgsl-3d0/max_pwrlevel 2>/dev/null; "
+          + "echo 10 > /sys/class/kgsl/kgsl-3d0/min_pwrlevel 2>/dev/null; "
+          + "echo 6 > /sys/class/kgsl/kgsl-3d0/default_pwrlevel 2>/dev/null; "
           + "echo 1 > /sys/class/kgsl/kgsl-3d0/throttling 2>/dev/null; "
           + "echo 0 > /sys/class/kgsl/kgsl-3d0/force_clk_on 2>/dev/null; "
-          + "echo 1 > /sys/class/kgsl/kgsl-3d0/force_bus_on 2>/dev/null; "
-          + "echo 1 > /sys/class/kgsl/kgsl-3d0/force_rail_on 2>/dev/null; "
-          + "echo 500 > /sys/class/kgsl/kgsl-3d0/idle_timer 2>/dev/null; "
+          + "echo 0 > /sys/class/kgsl/kgsl-3d0/force_bus_on 2>/dev/null; "
+          + "echo 0 > /sys/class/kgsl/kgsl-3d0/force_rail_on 2>/dev/null; "
+          + "echo 0 > /sys/class/kgsl/kgsl-3d0/force_no_nap 2>/dev/null; "
+          + "echo 80 > /sys/class/kgsl/kgsl-3d0/idle_timer 2>/dev/null; "
           + "for d in /sys/class/devfreq/*gpubw* /sys/class/devfreq/*llcc* /sys/class/devfreq/*ddr*; do "
           + "  [ -f $d/min_freq ] && echo 0 > $d/min_freq 2>/dev/null; "
           + "done; true";
 
     static final String CMD_COOL =
-            "for p in /sys/devices/system/cpu/cpufreq/policy*; do echo walt > $p/scaling_governor 2>/dev/null; done; "
+            "for p in /sys/devices/system/cpu/cpufreq/policy*; do "
+          + "  echo walt > $p/scaling_governor 2>/dev/null; "
+          + "  cat $p/cpuinfo_min_freq > $p/scaling_min_freq 2>/dev/null; "
+          + "done; "
           + "echo 0 > /dev/cpuctl/top-app/cpu.uclamp.latency_sensitive 2>/dev/null; "
           + "echo 0 > /dev/cpuctl/top-app/cpu.uclamp.min 2>/dev/null; "
           + "echo 10 > /sys/class/kgsl/kgsl-3d0/min_pwrlevel 2>/dev/null; "
@@ -77,6 +86,7 @@ final class PocoF6ThermalGuard {
           + "echo 0 > /sys/class/kgsl/kgsl-3d0/force_clk_on 2>/dev/null; "
           + "echo 0 > /sys/class/kgsl/kgsl-3d0/force_bus_on 2>/dev/null; "
           + "echo 0 > /sys/class/kgsl/kgsl-3d0/force_rail_on 2>/dev/null; "
+          + "echo 0 > /sys/class/kgsl/kgsl-3d0/force_no_nap 2>/dev/null; "
           + "echo 80 > /sys/class/kgsl/kgsl-3d0/idle_timer 2>/dev/null; "
           + "for d in /sys/class/devfreq/*gpubw* /sys/class/devfreq/*llcc* /sys/class/devfreq/*ddr*; do "
           + "  [ -f $d/min_freq ] && echo 0 > $d/min_freq 2>/dev/null; "
@@ -141,11 +151,11 @@ final class PocoF6ThermalGuard {
             if (temp <= 0) continue;
             if (!cooling && temp >= COOL_TRIGGER_DECI_C) {
                 cooling = true;
-                Log.i(TAG, "Battery " + (temp / 10.0) + "C >= 46.5C: stepping down to Balanced");
-                runSu(CMD_BALANCED);
+                Log.i(TAG, "Battery " + (temp / 10.0) + "C >= 44.5C: stepping down to Cool");
+                runSu(CMD_COOL);
             } else if (cooling && temp <= RESUME_TRIGGER_DECI_C) {
                 cooling = false;
-                Log.i(TAG, "Battery " + (temp / 10.0) + "C <= 42.5C: restoring Brutal");
+                Log.i(TAG, "Battery " + (temp / 10.0) + "C <= 41.0C: restoring Smart Brutal");
                 runSu(CMD_BRUTAL);
             }
         }
