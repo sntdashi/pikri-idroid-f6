@@ -10,6 +10,7 @@ import android.media.MediaFormat;
 import android.net.LocalSocket;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Process;
 import android.os.SystemClock;
 import android.util.Log;
 
@@ -61,6 +62,13 @@ final class VideoEncoderLink {
 
     static void serve(LocalSocket socket, int mode, int cameraRate) throws IOException {
         if (Build.VERSION.SDK_INT < 29) return;
+        try {
+            Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY);
+        } catch (RuntimeException ignored) {}
+        try {
+            socket.setReceiveBufferSize(4 * 1024 * 1024);
+            socket.setSendBufferSize(1024 * 1024);
+        } catch (IOException | RuntimeException ignored) {}
         boolean screen = (mode == MODE_SCREEN_HEVC);
         boolean carplay = (mode == MODE_CARPLAY_AVC);
         DataInputStream in = new DataInputStream(new LocalSocketInput(socket.getInputStream()));
@@ -126,7 +134,12 @@ final class VideoEncoderLink {
                             MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR);
                     if (useCbr)
                         format.setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR);
-                    if (carplay) format.setInteger(MediaFormat.KEY_OPERATING_RATE, rate);
+                    if (carplay) {
+                        format.setInteger(MediaFormat.KEY_OPERATING_RATE, rate);
+                    } else if (!screen) {
+                        // Drive hardware AVC encoder at 60 fps operating clock for screen/camera smoothness.
+                        format.setInteger(MediaFormat.KEY_OPERATING_RATE, Math.max(rate, 60));
+                    }
                     codec = MediaCodec.createByCodecName(entry.getName());
                     codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
                     codec.start();
@@ -243,7 +256,12 @@ final class VideoEncoderLink {
             Log.i(TAG, codec.getName() + " ready " + width + "x" + height + " @" + rate + "fps");
         }
         // Let the next input reach MediaCodec while the previous frame is encoding.
-        Thread writer = new Thread(() -> drain(socket, out, startMs), "video-encoder");
+        Thread writer = new Thread(() -> {
+            try {
+                Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY);
+            } catch (RuntimeException ignored) {}
+            drain(socket, out, startMs);
+        }, "video-encoder");
         writer.start();
         try {
             int frames = 0;

@@ -694,7 +694,8 @@ final class AudioLink {
                     carry = rem;
                 }
             } catch (IOException | RuntimeException e) {
-                if (running) Log.d(TAG, "audio link reconnect", e);
+                if (running && (attempt == 0 || attempt % 20 == 0))
+                    Log.d(TAG, "audio link reconnect (" + attempt + "): " + e.getMessage());
             } finally {
                 latencyMs = 0;
                 synchronized (this) {
@@ -710,7 +711,9 @@ final class AudioLink {
                 abandonFocus();
             }
             try {
-                Thread.sleep(BootWait.retryDelayMs(attempt++, 500));
+                long delay = attempt < 10 ? BootWait.retryDelayMs(attempt++, 500) : 2500L;
+                if (attempt >= 10) attempt++;
+                Thread.sleep(delay);
             } catch (InterruptedException e) {
                 return;
             }
