@@ -86,9 +86,9 @@ final class Gpu {
         }
 
         static DriverMode current(Context c) {
-            String saved = WatchSettings.string(c, PREF, AUTO.name());
+            String saved = WatchSettings.string(c, PREF, TURNIP.name());
             try { return valueOf(saved); }
-            catch (IllegalArgumentException e) { return AUTO; }
+            catch (IllegalArgumentException e) { return TURNIP; }
         }
 
         void save(Context c) {
@@ -117,7 +117,7 @@ final class Gpu {
     }
 
     enum TurnipMode {
-        SAFE(R.string.settings_turnip_safe, "TU_DEBUG=noubwc"),
+        SAFE(R.string.settings_turnip_safe, "TU_DEBUG=noubwc,nolrz,flushall"),
         UBWC_HINT(R.string.settings_turnip_ubwc_hint, "TU_DEBUG=", "FD_DEV_FEATURES=enable_tp_ubwc_flag_hint=1"),
         UBWC(R.string.settings_turnip_ubwc, "TU_DEBUG="),
         SYSMEM(R.string.settings_turnip_sysmem, "TU_DEBUG=sysmem,noubwc");

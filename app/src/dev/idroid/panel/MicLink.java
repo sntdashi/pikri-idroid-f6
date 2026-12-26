@@ -10,6 +10,7 @@ import android.media.AudioRecord;
 import android.media.MediaRecorder;
 import android.media.audiofx.AcousticEchoCanceler;
 import android.media.audiofx.AudioEffect;
+import android.media.audiofx.NoiseSuppressor;
 import android.os.SystemClock;
 import android.system.ErrnoException;
 import android.system.Os;
@@ -204,10 +205,24 @@ final class MicLink {
         return null;
     }
 
+    private static NoiseSuppressor noiseSuppressor(AudioRecord recorder) {
+        if (!NoiseSuppressor.isAvailable()) return null;
+        NoiseSuppressor ns = null;
+        try {
+            ns = NoiseSuppressor.create(recorder.getAudioSessionId());
+            if (ns != null && ns.setEnabled(true) == AudioEffect.SUCCESS) return ns;
+        } catch (RuntimeException e) {
+            Log.w("MicLink", "Noise suppressor unavailable", e);
+        }
+        if (ns != null) ns.release();
+        return null;
+    }
+
     private void serveDemand() throws Exception {
         FileDescriptor demand = null, pcm = null;
         AudioRecord recorder = null;
         AcousticEchoCanceler echo = null;
+        NoiseSuppressor ns = null;
         FileDescriptor[] wake;
         synchronized (gate) {
             if (worker != Thread.currentThread()) return;
@@ -236,6 +251,10 @@ final class MicLink {
                 if (last == 0 || now - last > 200) {
                     last = 0;
                     if (recorder != null) {
+                        if (ns != null) {
+                            ns.release();
+                            ns = null;
+                        }
                         if (echo != null) {
                             echo.release();
                             echo = null;
@@ -255,7 +274,7 @@ final class MicLink {
                     fade = 0;
                     int min = AudioRecord.getMinBufferSize(48000, AudioFormat.CHANNEL_IN_MONO,
                             AudioFormat.ENCODING_PCM_16BIT);
-                    recorder = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, 48000,
+                    recorder = new AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, 48000,
                             AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min, 7680));
                     if (worker != Thread.currentThread() || !enabled(panel)) return;
                     nextCheck = SystemClock.elapsedRealtime() + 100;
@@ -263,6 +282,7 @@ final class MicLink {
                     if (recorder.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING)
                         throw new IOException("AudioRecord did not start");
                     echo = echoCanceller(recorder);
+                    ns = noiseSuppressor(recorder);
                 }
                 // 设备暂时没有数据时也要响应失焦和客体停止录音，不能阻塞在 read。
                 int n = recorder.read(samples, 0, samples.length, AudioRecord.READ_NON_BLOCKING);
@@ -281,8 +301,8 @@ final class MicLink {
                 // 首批有效数据与 10 ms 静音一起写入，避免设备预热时提前耗尽缓冲。
                 // 前 48 帧淡入。前半段始终留空，后半段只写本次采集到的帧。
                 for (int i = 0; i < n; i++) {
-                    // 数字麦克风输入会再经过客体的增益处理，预留余量。
-                    int v = samples[i] / 8;
+                    // POCO F6: clean -6 dB headroom with hardware AEC/NS instead of /8 attenuation.
+                    int v = samples[i] / 2;
                     if (fade + i < 48) v = v * (fade + i) / 48;
                     int offset = lead + 4 * i;
                     data[offset] = data[offset + 2] = (byte)v;
@@ -308,6 +328,7 @@ final class MicLink {
             close(wake[0]);
             close(pcm);
             close(demand);
+            if (ns != null) ns.release();
             if (echo != null) echo.release();
             if (recorder != null) recorder.release();
             removePipesIfDisabled(panel);

@@ -390,6 +390,13 @@ final class Kernel {
         } else {
             clockBoot.delete();
         }
+        if (device == Device.PHONE && !safe && program.isEmpty()) {
+            // POCO F6 (SD 8s Gen 3): bake P-core pinning & adaptive frame phase directly into default boot.
+            cmd.add("--home-cores");
+            cmd.add("--adaptive-phase");
+            cmd.add("--p-cores");
+            cmd.add("SpringBoard,backboardd,WhatsApp,Preferences,MobileSafari,Camera,Photos,Files,Preview,mediaserverd,cameracaptured");
+        }
         int beforeExtra = cmd.size();
         cmd.addAll(extra);
         boolean requestsGpu = BootStats.requestsGpu(cmd);

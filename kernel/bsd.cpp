@@ -417,10 +417,10 @@ Sys open_haptic(int flags) {
 }
 
 static std::atomic<int> g_mic_pcm_fd{-1};
-static std::atomic<int> g_mic_gain{4};
+static std::atomic<int> g_mic_gain{1};
 
 static int load_mic_gain() {
-  int gain = 4;
+  int gain = 1;
   char cfg[path::kMax];
   if (snprintf(cfg, sizeof cfg, "%s/../mic-gain", path::root()) > 0) {
     if (FILE* f = fopen(cfg, "r")) {

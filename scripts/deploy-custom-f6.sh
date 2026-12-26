@@ -87,10 +87,12 @@ cat > /data/data/dev.idroid.panel/files/ikernel.args << 'IKARGS'
 SpringBoard,backboardd,WhatsApp,Preferences,MobileSafari,Camera,Photos,Files,Preview,mediaserverd,cameracaptured
 IKARGS
 
+echo 4 > /data/data/dev.idroid.panel/files/mic-gain
+
 UID_PANEL=$(stat -c %u /data/data/dev.idroid.panel)
-chown "$UID_PANEL:$UID_PANEL" "$XML" /data/data/dev.idroid.panel/files/gpu-host.args /data/data/dev.idroid.panel/files/ikernel.args
+chown "$UID_PANEL:$UID_PANEL" "$XML" /data/data/dev.idroid.panel/files/gpu-host.args /data/data/dev.idroid.panel/files/ikernel.args /data/data/dev.idroid.panel/files/mic-gain
 chmod 660 "$XML"
-chmod 644 /data/data/dev.idroid.panel/files/gpu-host.args /data/data/dev.idroid.panel/files/ikernel.args
+chmod 644 /data/data/dev.idroid.panel/files/gpu-host.args /data/data/dev.idroid.panel/files/ikernel.args /data/data/dev.idroid.panel/files/mic-gain
 
 # Apply Android kernel tuning immediately if KernelSU module exists
 if [ -x /data/adb/modules/idroid-perf-boot/service.sh ]; then
