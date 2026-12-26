@@ -395,7 +395,7 @@ final class Kernel {
             cmd.add("--home-cores");
             cmd.add("--adaptive-phase");
             cmd.add("--p-cores");
-            cmd.add("SpringBoard,backboardd,WhatsApp,Preferences,MobileSafari,Camera,Photos,Files,Preview,mediaserverd,cameracaptured");
+            cmd.add("SpringBoard,backboardd,WhatsApp,Preferences,MobileSafari,Camera,Photos,Files,Preview,mediaserverd,cameracaptured,replayd,mediaplaybackd");
         }
         int beforeExtra = cmd.size();
         cmd.addAll(extra);
