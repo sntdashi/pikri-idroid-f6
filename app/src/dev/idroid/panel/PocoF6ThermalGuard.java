@@ -22,7 +22,8 @@ final class PocoF6ThermalGuard {
 
     // Smart Brutal: full 3.01 GHz CPU + 1.1 GHz GPU on demand via WALT, zero idle heat burn
     static final String CMD_BRUTAL =
-            "for p in /sys/devices/system/cpu/cpufreq/policy*; do "
+            "echo 20 > /sys/class/thermal/thermal_message/sconfig 2>/dev/null; "
+          + "for p in /sys/devices/system/cpu/cpufreq/policy*; do "
           + "  echo walt > $p/scaling_governor 2>/dev/null; "
           + "  cat $p/cpuinfo_min_freq > $p/scaling_min_freq 2>/dev/null; "
           + "  cat $p/cpuinfo_max_freq > $p/scaling_max_freq 2>/dev/null; "
@@ -50,7 +51,8 @@ final class PocoF6ThermalGuard {
           + "for pid in $(pgrep -f 'libgpuhost|dev.pikri.idroid' 2>/dev/null); do renice -n -10 -p $pid 2>/dev/null; done; true";
 
     static final String CMD_BALANCED =
-            "for p in /sys/devices/system/cpu/cpufreq/policy*; do "
+            "echo 10 > /sys/class/thermal/thermal_message/sconfig 2>/dev/null; "
+          + "for p in /sys/devices/system/cpu/cpufreq/policy*; do "
           + "  echo walt > $p/scaling_governor 2>/dev/null; "
           + "  cat $p/cpuinfo_min_freq > $p/scaling_min_freq 2>/dev/null; "
           + "  cat $p/cpuinfo_max_freq > $p/scaling_max_freq 2>/dev/null; "
@@ -73,7 +75,8 @@ final class PocoF6ThermalGuard {
           + "done; true";
 
     static final String CMD_COOL =
-            "for p in /sys/devices/system/cpu/cpufreq/policy*; do "
+            "echo 0 > /sys/class/thermal/thermal_message/sconfig 2>/dev/null; "
+          + "for p in /sys/devices/system/cpu/cpufreq/policy*; do "
           + "  echo walt > $p/scaling_governor 2>/dev/null; "
           + "  cat $p/cpuinfo_min_freq > $p/scaling_min_freq 2>/dev/null; "
           + "done; "
@@ -153,7 +156,8 @@ final class PocoF6ThermalGuard {
     }
 
     private static final String CMD_KEEP_UNLOCKED =
-            "for p in /sys/devices/system/cpu/cpufreq/policy*; do "
+            "echo 20 > /sys/class/thermal/thermal_message/sconfig 2>/dev/null; "
+          + "for p in /sys/devices/system/cpu/cpufreq/policy*; do "
           + "  cat $p/cpuinfo_max_freq > $p/scaling_max_freq 2>/dev/null; "
           + "done; "
           + "echo 0 > /sys/class/kgsl/kgsl-3d0/thermal_pwrlevel 2>/dev/null; true";
