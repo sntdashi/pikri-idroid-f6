@@ -654,8 +654,8 @@ public final class SettingsActivity extends Activity {
         LinearLayout f6 = group("POCO F6 Edition");
         android.content.SharedPreferences f6Prefs = getSharedPreferences("panel", MODE_PRIVATE);
         final String[] profLabels = {
-            "Balanced (WALT + 65% uclamp + 1100MHz GPU)",
-            "Brutal (Performance + 1100MHz GPU Lock)",
+            "Balanced (WALT + 35% uclamp + On-Demand 1100MHz GPU)",
+            "Smart Brutal (WALT + 50% uclamp + Guard <=44.5°C)",
             "Cool / Hemat (Stock WALT + Dynamic GPU)"
         };
         int curProf = f6Prefs.getInt("pikri_f6_profile", 0);
@@ -717,14 +717,14 @@ public final class SettingsActivity extends Activity {
         if (profile == 1) {
             PocoF6ThermalGuard.start();
             runRootAsync(PocoF6ThermalGuard.CMD_BRUTAL,
-                    "POCO F6: SMART BRUTAL aktif (Auto-Thermal Guard <=46.5°C)");
+                    "POCO F6: SMART BRUTAL aktif (WALT + Auto-Guard <=44.5°C)");
         } else if (profile == 2) {
             PocoF6ThermalGuard.stop();
             runRootAsync(PocoF6ThermalGuard.CMD_COOL, "POCO F6: Cool / Hemat aktif");
         } else {
             PocoF6ThermalGuard.stop();
             runRootAsync(PocoF6ThermalGuard.CMD_BALANCED,
-                    "POCO F6: Balanced Mode aktif (WALT + 65% uclamp)");
+                    "POCO F6: Balanced Mode aktif (WALT + 35% uclamp)");
         }
     }
 

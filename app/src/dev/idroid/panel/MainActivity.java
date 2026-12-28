@@ -1531,6 +1531,7 @@ public class MainActivity extends Activity {
     protected void onStart() {
         super.onStart();
         started = true;
+        PocoF6ThermalGuard.onForeground(this);
         startGeneration++;
         volumeHandler.removeCallbacks(stopLinkWhenLockSettles);  // back: the link stays
         linkRetiring = false;
@@ -1901,6 +1902,7 @@ public class MainActivity extends Activity {
             failure.leave(isChangingConfigurations() || recreatingAfterRestart);
         if (timerWake != null) { timerWake.stop(); timerWake = null; }
         started = false;
+        if (!isChangingConfigurations()) PocoF6ThermalGuard.onBackground();
         lockEntryPending = true;  // coming back from here is an entry
         if (panel != null) {
             // Leaving for another app locks iOS, where its Lock Screen is asked for.

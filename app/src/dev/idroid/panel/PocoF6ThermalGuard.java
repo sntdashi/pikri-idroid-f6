@@ -121,6 +121,43 @@ final class PocoF6ThermalGuard {
         }
     }
 
+    /** Auto-apply saved POCO F6 profile when Pikri iDroid enters foreground. */
+    static void onForeground(android.content.Context ctx) {
+        if (ctx == null) return;
+        int prof = ctx.getSharedPreferences("panel", android.content.Context.MODE_PRIVATE)
+                .getInt("pikri_f6_profile", 0);
+        new Thread(() -> {
+            if (prof == 1) {
+                int temp = readBatteryDeciC();
+                start();
+                if (temp >= COOL_TRIGGER_DECI_C) {
+                    cooling = true;
+                    runSu(CMD_COOL);
+                } else {
+                    runSu(CMD_BRUTAL);
+                }
+            } else if (prof == 2) {
+                stop();
+                runSu(CMD_COOL);
+            } else {
+                stop();
+                runSu(CMD_BALANCED);
+            }
+        }, "pikri-f6-fg").start();
+    }
+
+    /** Drop to Cool mode when leaving Pikri iDroid so HyperOS stays cool in background. */
+    static void onBackground() {
+        stop();
+        new Thread(() -> runSu(CMD_COOL), "pikri-f6-bg").start();
+    }
+
+    private static final String CMD_KEEP_UNLOCKED =
+            "for p in /sys/devices/system/cpu/cpufreq/policy*; do "
+          + "  cat $p/cpuinfo_max_freq > $p/scaling_max_freq 2>/dev/null; "
+          + "done; "
+          + "echo 0 > /sys/class/kgsl/kgsl-3d0/thermal_pwrlevel 2>/dev/null; true";
+
     private static int readBatteryDeciC() {
         try {
             Process p = new ProcessBuilder("su", "-c", "cat /sys/class/power_supply/battery/temp 2>/dev/null").start();
@@ -157,6 +194,9 @@ final class PocoF6ThermalGuard {
                 cooling = false;
                 Log.i(TAG, "Battery " + (temp / 10.0) + "C <= 41.0C: restoring Smart Brutal");
                 runSu(CMD_BRUTAL);
+            } else if (!cooling) {
+                // Prevent HyperOS 4 charging daemon from silently re-capping P-cores while < 44.5C
+                runSu(CMD_KEEP_UNLOCKED);
             }
         }
     }
