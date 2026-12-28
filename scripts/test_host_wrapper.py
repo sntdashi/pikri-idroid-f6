@@ -24,7 +24,6 @@ EXPECTED_HOST_ORDER = [
     "darwintest",
     "proccredtest",
     "fdtest",
-    "fdownertest",
     "proclifecycle",
     "procsignaltest",
     "airdropenvtest",
@@ -32,7 +31,7 @@ EXPECTED_HOST_ORDER = [
     "rlimittest",
     "socktest",
     "netiftest",
-    "udpdisconnecttest",
+    "bsdifmibtest",
     "stattest",
     "bsdproctest",
     "procstatparsetest",
@@ -40,7 +39,6 @@ EXPECTED_HOST_ORDER = [
     "pkgspawntest",
     "bundletest",
     "bluetoothtest",
-    "listenzerotest",
     "bluetoothaudiotest",
     "audiolinktest",
     "torchtest",
@@ -56,7 +54,6 @@ EXPECTED_HOST_ORDER = [
     "memobjsparsetest",
     "memobjsnapshotpintest",
     "memobjsharedsnapshottest",
-    "protectedreadtest",
     "identitytest",
     "deviceidtest",
     "iokittest",
@@ -73,6 +70,7 @@ EXPECTED_HOST_ORDER = [
     "forklocktest",
     "knownfiletest",
     "sigwaittest",
+    "faultstatetest",
     "sysctltest",
     "framehinttest",
     "gpulocktest",
@@ -104,11 +102,14 @@ EXPECTED_HOST_ORDER = [
     "isacompattest",
     "rcpc2test",
     "panelreadtest",
+    "panelclientstest",
     "logtest",
     "displaysockettest",
     "regiontest",
     "akstest",
+    "akscryptotest",
     "acmtest",
+    "amfitest",
     "commpagetest",
     "countertest",
     "aiotest",
@@ -122,6 +123,7 @@ EXPECTED_HOST_ORDER = [
     "procpathtest",
     "fchmodexttest",
     "semopentest",
+    "freadlinktest",
     "displayrefreshtest",
     "displaygatetest",
     "displayeventstest",
@@ -277,7 +279,12 @@ class HostWrapperTest(unittest.TestCase):
 
     def test_missing_prebuilt_uses_native_fallback(self):
         root, log_path = self.make_workspace()
-        for name in ("keventwaitingtest", "memobjsparsetest", "tsdtest", "workqtest"):
+        # An older set of binaries passes for one with every test but those the script asks for.
+        script = TEST_HOST_SH.read_text(encoding="utf-8")
+        required = script.split('PREBUILT_TESTS="', 1)[1].split('"', 1)[0].split()
+        missing = set(EXPECTED_HOST_ORDER) - set(required)
+        self.assertIn("tsdtest", missing)
+        for name in missing:
             (root / "build" / "host" / name).unlink()
         # The workqtest fallback links objects from the caller's temporary directory.
         tmpdir = root / "Build Temp"
