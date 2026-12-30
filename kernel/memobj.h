@@ -102,6 +102,11 @@ bool handle_write_fault(int sig, int si_code, uint64_t pc, uint64_t addr);
 // (Linux drops a datagram it could not copy out), and a protected page in the middle of a
 // buffer is no fault but a short read, which a file's reader takes for its end.
 bool prepare_write(uint64_t addr, uint64_t len);
+// The first byte of [addr, addr + len) that is write-protected here though the guest may write
+// it (what prepare_write would change), or addr + len. Changes nothing.
+uint64_t first_protected(uint64_t addr, uint64_t len);
+// How many ranges that looks through for a copy.
+uint32_t ranges_to_search();
 
 // What mach_vm_region answers: the first region of the guest's that ends above `at`, with its
 // logical protection. False: nothing above.
