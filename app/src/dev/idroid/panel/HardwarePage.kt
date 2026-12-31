@@ -5,7 +5,9 @@ package dev.idroid.panel
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import dev.idroid.panel.ui.ChoiceItem
 import dev.idroid.panel.ui.Mark
+import dev.idroid.panel.ui.Option
 import dev.idroid.panel.ui.RowItem
 import dev.idroid.panel.ui.Section
 import dev.idroid.panel.ui.SwitchItem
@@ -23,6 +25,7 @@ internal class HardwarePage(a: SettingsActivity) : SettingsPage(a) {
 
     override fun sections(): List<Section> = buildList {
         val device = device
+        pocoF6Thermal()
         if (device == Device.PHONE) phone()
         if (device.ios()) {
             add(Section(
@@ -37,6 +40,33 @@ internal class HardwarePage(a: SettingsActivity) : SettingsPage(a) {
             ))
         }
         add(permissions(device))
+    }
+
+    private fun MutableList<Section>.pocoF6Thermal() {
+        val labels = listOf("Balanced", "Smart Brutal", "Cool")
+        val descriptions = listOf(
+            "Balanced (sconfig=10, WALT on-demand)",
+            "Smart Brutal (sconfig=20, auto-Cool >= 44.5°C)",
+            "Cool (sconfig=0, power-saving)",
+        )
+        val current = panel.getInt("pikri_f6_profile", 0).coerceIn(0, 2)
+        add(Section(
+            listOf(ChoiceItem(
+                "Performance Profile",
+                labels[current] + PocoF6ThermalGuard.statusTag(),
+                { descriptions.map { Option(it) } },
+                current,
+                note = "Requires root (KernelSU). Auto-applies on foreground and drops to Cool when leaving Pikri iDroid.",
+                again = true,
+                keywords = "poco f6 thermal brutal cool balanced hyperos sconfig gpu",
+            ) { picked ->
+                panel.edit().putInt("pikri_f6_profile", picked).apply()
+                PocoF6ThermalGuard.onForeground(a)
+                a.changed()
+            }),
+            header = "POCO F6 Thermal Guard",
+            footer = "Unlocks HyperOS 4 thermal cap safely with 255 MHz GPU idle floor and 44.5°C auto-Cool guard.",
+        ))
     }
 
     private fun MutableList<Section>.phone() {
