@@ -145,6 +145,11 @@ final class Kernel {
 
     private static State boot(Context c, boolean safe) {
         if (!hasFirmware(c)) return State.NO_FIRMWARE;
+        // The images of an install the app ended in, after its root was in place.
+        Device booted = Device.current(c);
+        File firmware = new File(booted.home(c), "firmware");
+        if (FirmwareInstall.cleanupPending(firmware))
+            new Thread(() -> FirmwareInstall.finishCleanup(booted, firmware), "firmware cleanup").start();
         if (Device.current(c) == Device.PHONE) GuestAirDrop.start(c);
         if (process != null && process.isAlive()) {
             if (Device.current(c).wifiBridge()) WifiLink.start(c);
@@ -177,6 +182,7 @@ final class Kernel {
         stats = boot;
         File home = home(c);
         Device device = Device.current(c);
+        if (!safe) BootedSettings.remember(c);
         java.util.List<String> extra = safe ? java.util.Collections.emptyList() : lines(new File(home, "ikernel.args"));
         // Before the options below are taken out: any kernel option makes this a custom boot.
         boolean customArgs = !extra.isEmpty();
@@ -1358,6 +1364,15 @@ final class Kernel {
         sb.append(SERIAL_FIRST.charAt(rng.nextInt(SERIAL_FIRST.length())));
         for (int i = 1; i < 12; i++) sb.append(SERIAL_CHARS.charAt(rng.nextInt(SERIAL_CHARS.length())));
         return sb.toString();
+    }
+
+    /** Whether a boot with what is set now would do the rebuilding of icons that is asked for. */
+    static boolean rebuildsIcons(Context c) {
+        File home = home(c);
+        java.util.List<String> gpu = Gpu.cpuChosen(c)
+                ? java.util.Collections.emptyList() : java.util.Arrays.asList("--gpu", "socket");
+        return IconCache.eligible(Device.current(c).ios(), lines(new File(home, "ikernel.run")), gpu,
+                lines(new File(home, "ikernel.args")));
     }
 
     private static File serialFile(Context c) {

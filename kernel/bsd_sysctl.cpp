@@ -881,8 +881,13 @@ Sys kern_procargs2(int32_t pid, uint64_t oldp, uint64_t oldlenp, uint64_t newp) 
   size_t args = 0;
   if (!proc::exec_of(pid, data + 4, path::kMax, &kept, kept_args, sizeof kept_args, &args))
     return Sys::fail(d::EINVAL_);
+  path::to_process_name(data + 4);
   // XNU pads the path with NULs to a multiple of 8 bytes (none where its NUL ends one).
-  const size_t at = 4 + ((strlen(data + 4) + 1 + 7) & ~size_t{7});
+  const size_t path_len = strlen(data + 4);
+  const size_t at = 4 + ((path_len + 1 + 7) & ~size_t{7});
+  // A name shortened by to_process_name() leaves the old tail behind it; clear that with
+  // the padding so only the path remains before the arguments.
+  memset(data + 4 + path_len, 0, at - 4 - path_len);
   memcpy(data + at, kept_args, args);
   int32_t argc = static_cast<int32_t>(kept);
   if (!args) {
@@ -891,6 +896,7 @@ Sys kern_procargs2(int32_t pid, uint64_t oldp, uint64_t oldlenp, uint64_t newp) 
     memcpy(data + at, data + 4, args);
     argc = 1;
   }
+  data[at + args] = 0;
   memcpy(data, &argc, sizeof argc);
   uint64_t size = at + args + 1;
   if (!oldp) return copy_out(oldlenp, &size, sizeof size) ? Sys::ok() : Sys::fail(d::EFAULT_);
@@ -1059,6 +1065,10 @@ Sys sysctlbyname(Ctx& c, const uint64_t* a) {
   if (!e) {
     Dyn* dv = dyn_find(nm, a[1]);
     if (a[4] && a[1] < sizeof g_dyn[0].name) {  // a write: remember it
+      if (!dv && g_ndyn == 64) {
+        ILOG(kMissing, "sysctlbyname %.*s set (table full)", static_cast<int>(a[1]), nm);
+        return Sys::ok();
+      }
       uint32_t dlen = static_cast<uint32_t>(a[5] < sizeof dv->val ? a[5] : sizeof dv->val);
       uint8_t tmp[sizeof dv->val];
       if (dlen && !copy_in(tmp, a[4], dlen)) return Sys::fail(d::EFAULT_);

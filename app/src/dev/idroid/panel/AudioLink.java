@@ -450,7 +450,7 @@ final class AudioLink {
         raiseAudioPriority();
         byte[] header = new byte[16];
         AudioTimestamp ts = new AudioTimestamp();
-        int attempt = 0;
+        AudioReconnectPolicy reconnect = new AudioReconnectPolicy();
         while (running) {
             AudioTrack track = null;
             try (HostSocket s = HostSocket.connect(path)) {
@@ -502,7 +502,7 @@ final class AudioLink {
                 // whole track, which is the default start threshold on streaming tracks.
                 if (Build.VERSION.SDK_INT >= 31) track.setStartThresholdInFrames(target);
                 // Reset retry backoff only after format validation and AudioTrack init succeed.
-                attempt = 0;
+                reconnect.onSessionReady();
                 int maxLagBytes = Math.max(bufBytes, rate * MAX_LAG_MS / 1000 * frame);
                 int keepBytes = (target + rate * 15 / 1000) * frame;
                 byte[] buf = new byte[Math.max(frame, rate / 100 * frame)];  // up to 10 ms per read
@@ -720,8 +720,14 @@ final class AudioLink {
                     carry = rem;
                 }
             } catch (IOException | RuntimeException e) {
-                if (running && (attempt == 0 || attempt % 20 == 0))
-                    Log.d(TAG, "audio link reconnect (" + attempt + "): " + e.getMessage());
+                if (running) {
+                    AudioReconnectPolicy.LogLevel level = reconnect.recordFailure();
+                    if (level == AudioReconnectPolicy.LogLevel.FULL) {
+                        Log.d(TAG, "audio link reconnect", e);
+                    } else if (level == AudioReconnectPolicy.LogLevel.SUMMARY) {
+                        Log.d(TAG, "audio link reconnect (" + reconnect.failureCount() + "): " + e.getMessage());
+                    }
+                }
             } finally {
                 latencyMs = 0;
                 synchronized (this) {
@@ -737,9 +743,7 @@ final class AudioLink {
                 abandonFocus();
             }
             try {
-                long delay = attempt < 10 ? BootWait.retryDelayMs(attempt++, 500) : 2500L;
-                if (attempt >= 10) attempt++;
-                Thread.sleep(delay);
+                Thread.sleep(reconnect.nextDelayMs());
             } catch (InterruptedException e) {
                 return;
             }
