@@ -28,7 +28,8 @@ android {
     }
 
     defaultConfig {
-        applicationId = "dev.idroid.panel"
+        applicationId = providers.gradleProperty("pikriAppId").getOrElse("dev.idroid.panel")
+        manifestPlaceholders["appLabel"] = providers.gradleProperty("pikriAppName").getOrElse("iDroid")
         minSdk = 26
         targetSdk = 37
         versionName = version.getProperty("name", "0.0-unknown")
@@ -56,10 +57,18 @@ android {
 
     // One signing key for every build, so a new build installs over the last one.
     signingConfigs.named("debug") {
-        storeFile = rootDir.resolve("build/debug.keystore")
-        storePassword = "android"
-        keyAlias = "debug"
-        keyPassword = "android"
+        val customKs = providers.gradleProperty("pikriKeystore").orNull
+        if (customKs != null) {
+            storeFile = file(customKs)
+            storePassword = providers.gradleProperty("pikriKeyPass").getOrElse("pikrif6idroid")
+            keyAlias = providers.gradleProperty("pikriKeyAlias").getOrElse("pikri")
+            keyPassword = providers.gradleProperty("pikriKeyPass").getOrElse("pikrif6idroid")
+        } else {
+            storeFile = rootDir.resolve("build/debug.keystore")
+            storePassword = "android"
+            keyAlias = "debug"
+            keyPassword = "android"
+        }
         enableV1Signing = true
         enableV2Signing = true
         enableV3Signing = true
